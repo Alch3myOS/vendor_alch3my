@@ -193,7 +193,11 @@ PRODUCT_COPY_FILES += \
 # Config
 PRODUCT_PACKAGES += \
     SimpleDeviceConfig \
-    SimpleSettingsConfig
+    SimpleSettingsConfig \
+    NowPlayingFlags
+
+PRODUCT_COPY_FILES += \
+    vendor/alch3my/nowplaying/flags/privapp-permissions-nowplaying-flags.xml:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/permissions/privapp-permissions-nowplaying-flags.xml
 
 # Disable default frame rate limit for games
 PRODUCT_PRODUCT_PROPERTIES += \
