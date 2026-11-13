@@ -1,0 +1,17 @@
+# Pixel 11
+
+# Updated semi-manually via pixel/update-any-var.sh
+
+readonly build_id="CD1A.261005.003"
+
+# Updated automatically via pixel/update-device-vars.sh
+
+readonly build_number="16262255"
+
+readonly image_url="https://dl.google.com/dl/android/aosp/cubs-cd1a.261005.003-factory-38087b24.zip"
+readonly image_sha256="38087b24ebe643f80a533a1c2c9bc791fdac2b0ec7edcb0aec70f6c97236ca59"
+
+readonly flash_url="https://flash.android.com/build/16262255?target=cubs-user&signed"
+
+readonly ota_url=""
+readonly ota_sha256=""
