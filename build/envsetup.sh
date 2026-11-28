@@ -699,6 +699,28 @@ function lineagerebase() {
     cd $pwd
 }
 
+function upload() {
+    local T=$(gettop)
+    if [ ! "$T" ]; then
+        echo "Couldn't locate the top of the tree. Run . build/envsetup.sh first." >&2
+        return 1
+    fi
+    if [ ! -f "$T/vendor/OTA/tools/publish.py" ]; then
+        echo "vendor/OTA/tools/publish.py is missing: repo sync vendor/OTA" >&2
+        return 1
+    fi
+    (cd "$T" && python3 vendor/OTA/tools/publish.py "$@")
+}
+
+function pixel-update() {
+    local T=$(gettop)
+    if [ ! "$T" ]; then
+        echo "Couldn't locate the top of the tree. Run . build/envsetup.sh first." >&2
+        return 1
+    fi
+    bash "$T/vendor/alch3my/tools/pixel-update.sh" "$@"
+}
+
 function mka() {
     m "$@"
 }
