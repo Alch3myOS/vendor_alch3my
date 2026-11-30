@@ -18,7 +18,6 @@ PRODUCT_PRODUCT_PROPERTIES += \
     ro.url.legal=http://www.google.com/intl/%s/mobile/android/basic/phone-legal.html \
     ro.url.legal.android_privacy=http://www.google.com/intl/%s/mobile/android/basic/privacy.html \
     ro.error.receiver.system.apps=com.google.android.gms \
-    ro.setupwizard.enterprise_mode=1 \
     ro.atrace.core.services=com.google.android.gms,com.google.android.gms.ui,com.google.android.gms.persistent \
     ro.setupwizard.rotation_locked=true \
     ro.com.google.ime.theme_id=5 \
@@ -29,8 +28,7 @@ PRODUCT_PRODUCT_PROPERTIES += \
     ro.setupwizard.mode=OPTIONAL \
     setupwizard.feature.predeferred_enabled=false \
     drm.service.enabled=true \
-    persist.sys.dun.override=0 \
-    persist.sys.disable_rescue=true
+    persist.sys.dun.override=0
 
 # Broken config
 PRODUCT_BROKEN_VERIFY_USES_LIBRARIES := true
@@ -84,9 +82,6 @@ PRODUCT_PRODUCT_PROPERTIES += \
     ro.surface_flinger.supports_background_blur=0
 endif
 
-# Enable background blur for widget picker
-PRODUCT_SYSTEM_EXT_PROPERTIES += \
-    ro.launcher.depth.widget=true
 
 # Enable Material Design 3 Expressive
 PRODUCT_PRODUCT_PROPERTIES += is_expressive_design_enabled=true
