@@ -11,7 +11,6 @@ include vendor/alch3my/config/lineage_audio.mk
 # Apps
 PRODUCT_PACKAGES += \
     AvatarPicker \
-    Backgrounds \
     Canvas \
     Glimpse \
     LatinIME
@@ -90,6 +89,9 @@ PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST += \
     system/lib64/libtensorflowlite_jni.so
 
 # Themes
+ifneq ($(WITH_GMS)|$(wildcard vendor/gms/products/gms.mk),true|vendor/gms/products/gms.mk)
 PRODUCT_PACKAGES += \
+    Backgrounds \
     ThemePicker \
     ThemesStub
+endif
