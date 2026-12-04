@@ -121,3 +121,9 @@ PERF_ANIM_OVERRIDE ?= false
 ifneq ($(filter OFFICIAL Official official,$(ALCH3MY_BUILD_TYPE)),)
 include vendor/alch3my-priv/keys/keys.mk
 endif
+
+USE_COLLABS ?= true
+ifeq ($(USE_COLLABS),true)
+# Collabs
+$(call inherit-product, vendor/collabs/config.mk)
+endif
