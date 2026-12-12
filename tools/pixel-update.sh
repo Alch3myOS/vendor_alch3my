@@ -739,7 +739,13 @@ update_prebuilt_images_dir() {  # <device> <zip_path> <build_id> <work_dir> <ven
     done
     if [ -f "$out/radio/vendor_kernel_boot.img" ]; then
       [ ${#extracted_fw[@]} -gt 0 ] && echo
+      echo "ifneq (\$(wildcard vendor/google/espada-kernel/${d}/vendor_kernel_boot.img),)"
+      echo "\$(PRODUCT_OUT)/vendor_kernel_boot.img: vendor/google/espada-kernel/${d}/vendor_kernel_boot.img"
+      printf '\t$(transform-prebuilt-to-target)\n'
+      echo 'INSTALLED_RADIOIMAGE_TARGET += $(PRODUCT_OUT)/vendor_kernel_boot.img'
+      echo 'else'
       echo "\$(call add-radio-file-sha1-checked,radio/vendor_kernel_boot.img,$(sha1sum "$out/radio/vendor_kernel_boot.img" | cut -d' ' -f1))"
+      echo 'endif'
     fi
     echo
     echo 'endif'
