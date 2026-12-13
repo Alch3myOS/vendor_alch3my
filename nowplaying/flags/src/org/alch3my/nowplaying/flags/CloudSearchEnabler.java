@@ -32,6 +32,7 @@ public final class CloudSearchEnabler {
     private static final String EXTRA_TOGGLE_STATE = "android.app.slice.extra.TOGGLE_STATE";
     private static final String KEY_TURNED_ON = "alch3my_now_playing_turned_on";
     private static final String KEY_TURN_ON_TRIES = "alch3my_now_playing_turn_on_tries";
+    private static final String KEY_NATIVE_CLEANED = "alch3my_now_playing_native_cleaned";
     // ASI's copy of its switch, which it writes back whenever it starts.
     private static final String KEY_ASI_SWITCH = "now_playing_enabled";
     static final String ACTION_TURN_ON = "org.alch3my.nowplaying.flags.TURN_ON";
@@ -77,7 +78,58 @@ public final class CloudSearchEnabler {
 
     private CloudSearchEnabler() {}
 
+    private static boolean isSoftwareMusicEnabled(Context context) {
+        try {
+            return context.getResources().getBoolean(
+                    com.android.internal.R.bool.config_supportsBackgroundMusicRecognition);
+        } catch (Throwable t) {
+            Log.w(TAG, "Unable to read config_supportsBackgroundMusicRecognition", t);
+            return true;
+        }
+    }
+
+    private static void clearNativePixelOverrides(Context context) {
+        clearOldRedirect();
+        ContentResolver cr = context.getContentResolver();
+        try {
+            if (Settings.Secure.getInt(cr, KEY_NATIVE_CLEANED, 0) != 0) {
+                return;
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "Unable to check native Now Playing cleanup marker", t);
+        }
+        for (String[] flag : FLAGS) {
+            try {
+                DeviceConfig.clearLocalOverride(NAMESPACE, flag[0]);
+            } catch (Throwable t) {
+                Log.w(TAG, "Unable to clear DeviceConfig override " + flag[0], t);
+            }
+        }
+        try {
+            if (Settings.Secure.getInt(cr, HISTORY_ENTRY_MARKER, 0) == 1) {
+                Settings.Secure.putInt(cr, HISTORY_ENTRY_MARKER, 0);
+                context.getPackageManager().setComponentEnabledSetting(STUB_HISTORY,
+                        PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+                        PackageManager.DONT_KILL_APP);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "Unable to restore Now Playing stub history component", t);
+        }
+        if (context.getSystemService(UserManager.class).isUserUnlocked()) {
+            try {
+                Settings.Secure.putInt(cr, KEY_NATIVE_CLEANED, 1);
+            } catch (Throwable t) {
+                Log.w(TAG, "Unable to persist native Now Playing cleanup marker", t);
+            }
+        }
+        Log.i(TAG, "Native Pixel DSP active; cleared non-Pixel Now Playing overrides");
+    }
+
     public static void apply(Context context) {
+        if (!isSoftwareMusicEnabled(context)) {
+            clearNativePixelOverrides(context);
+            return;
+        }
         try {
             Settings.Secure.putInt(context.getContentResolver(),
                     "now_playing_suw_visited_by_user", 1);
@@ -192,6 +244,9 @@ public final class CloudSearchEnabler {
      * switch on, or after the last try, which leaves the switch to the user.
      */
     static void turnOn(Context context) {
+        if (!isSoftwareMusicEnabled(context)) {
+            return;
+        }
         ContentResolver resolver = context.getContentResolver();
         try {
             if (Settings.Secure.getInt(resolver, KEY_TURNED_ON, 0) != 0) {
