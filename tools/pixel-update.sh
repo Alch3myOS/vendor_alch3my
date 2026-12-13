@@ -1409,7 +1409,7 @@ PY
 firmware_list() {  # <d> <device dir> [factory zip]: keep proprietary-firmware.txt to exact A/B firmware images
   local d="$1" apv="$2" pfw="$2/proprietary-firmware.txt" have want=() p line extra="" add=""
   local rel="${pfw#$TREE/}"
-  have=" $(grep -v '^#' "$pfw" | sed -n 's/^\([^;]*\)\.img;.*/\1/p' | tr '\n' ' ') "
+  have=" $({ grep -v '^#' "$pfw" || true; } | sed -n 's/^\([^;]*\)\.img;.*/\1/p' | tr '\n' ' ') "
   local full=0 set=("${FIRMWARE[@]}") fromimg="" f
   # What the factory image ships is the answer for every Pixel, new or old.
   if [ -n "${3:-}" ]; then fromimg="$(image_firmware "$3" "$WORK")"; fi
