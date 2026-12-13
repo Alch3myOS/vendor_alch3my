@@ -15,6 +15,11 @@ public class BootReceiver extends BroadcastReceiver {
             CloudSearchEnabler.turnOn(context);
             return;
         }
+        if (!Intent.ACTION_BOOT_COMPLETED.equals(action)
+                && !Intent.ACTION_LOCKED_BOOT_COMPLETED.equals(action)) {
+            Log.w(TAG, "Ignoring unexpected action: " + action);
+            return;
+        }
         Log.i(TAG, "Boot event " + action);
         CloudSearchEnabler.apply(context);
     }
