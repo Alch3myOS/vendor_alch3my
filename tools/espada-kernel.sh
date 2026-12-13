@@ -117,9 +117,9 @@ tree_hook() {
 
 missing_modules() {   # <dir> [<other set dir>]: the modules its lists name that neither has
     local m b
-    { cat "$1/modules.load" 2>/dev/null
+    { cat "$1/modules.load" 2>/dev/null || true
       [ ! -f "$1/modules.dep" ] || tr ' :' '\n\n' < "$1/modules.dep"; } \
-        | grep '\.ko$' | while read -r m; do
+        | { grep '\.ko$' || true; } | while read -r m; do
             b=$(basename "$m")
             [ -f "$1/$b" ] || { [ -n "${2:-}" ] && [ -f "$2/$b" ]; } || echo "$b"
         done | sort -u
@@ -132,7 +132,7 @@ complete() {   # <dir> [<other set dir>]
 erofs_tools() {
     local t
     for t in "$TOP/out/host/linux-x86/bin/fsck.erofs" "$TOP/out/soong/host/linux-x86/bin/fsck.erofs" \
-             "$(command -v fsck.erofs 2>/dev/null)"; do
+             "$(command -v fsck.erofs 2>/dev/null || true)"; do
         [ -n "$t" ] && [ -x "$t" ] && echo "$t"
     done
 }
