@@ -1806,7 +1806,7 @@ PY
 #    - Updates changed values in-place for stock keys already present in the tree
 #    - Appends missing stock Bluetooth / Audio / Camera / Hardware props under reversible markers
 #    - Never alters build stamps or custom Alch3myOS props; skips vendor props in prebuilt mode
-sync_device_props() {  # <device> <bid> <dev_repo> <apv_dir> <work> <prebuilt_vend> <clean_fam_repos...>
+sync_device_props() {  # <device> <bid> <dev_repo> <apv_dir> <work> <prebuilt_vend> <fam_repos...>
   local d="$1" bid="$2" dev_repo="$3" apv="$4" work="$5" prebuilt_vend="$6"
   shift 6
   local summary
@@ -2025,7 +2025,7 @@ PY
 
 # 3) Auto-sync VINTF XML manifests in device/google/ (legacy rebuilt-vendor mode only;
 #    in prebuilt stock vendor mode, stock vendor.img already ships vendor VINTF manifests)
-sync_device_vintf() {  # <device> <bid> <dev_repo> <vend_repo> <work> <prebuilt_vend> <clean_fam_repos...>
+sync_device_vintf() {  # <device> <bid> <dev_repo> <vend_repo> <work> <prebuilt_vend> <fam_repos...>
   local d="$1" bid="$2" dev_repo="$3" vend_repo="$4" work="$5" prebuilt_vend="$6"
   shift 6
   if [ "$prebuilt_vend" -eq 1 ]; then
@@ -2184,7 +2184,7 @@ PY
 #    - Legacy mode: merges new stock vendor_{file,property,service,hwservice}_contexts into sepolicy/vendor/
 #    - Prebuilt stock vendor mode: keeps vendor sepolicy untouched (stock vendor.img owns it) and
 #      syncs system_ext_{file,property,service}_contexts + mac_permissions.xml signer certs
-sync_device_sepolicy() {  # <device> <bid> <dev_repo> <work> <prebuilt_vend> <clean_fam_repos...>
+sync_device_sepolicy() {  # <device> <bid> <dev_repo> <work> <prebuilt_vend> <fam_repos...>
   local d="$1" bid="$2" dev_repo="$3" work="$4" prebuilt_vend="$5"
   shift 5
   local summary
@@ -2320,7 +2320,7 @@ else:
                     re.DOTALL
                 )
                 def repl(mm):
-                    nonlocal mac_updated
+                    global mac_updated
                     if mm.group(2).lower() != stock_sig.lower():
                         mac_updated += 1
                         return mm.group(1) + stock_sig + mm.group(3)
@@ -2347,7 +2347,7 @@ PY
 #    - Refreshes any prebuilt stock overlay APKs tracked in device/family repos
 #    - When aapt2 is available, updates changed stock scalar resource values (bool/integer/string/dimen)
 #      inside matching source RRO overlay packages without touching custom Alch3myOS overlays
-sync_device_rro() {  # <device> <bid> <dev_repo> <work> <prebuilt_vend> <clean_fam_repos...>
+sync_device_rro() {  # <device> <bid> <dev_repo> <work> <prebuilt_vend> <fam_repos...>
   local d="$1" bid="$2" dev_repo="$3" work="$4" prebuilt_vend="$5"
   shift 5
   local summary
@@ -2475,7 +2475,7 @@ for _fn, apk_path in sorted(stock_apks_by_name.items()):
                 r'(<' + re.escape(rtype) + r'\b[^>]*\bname="' + re.escape(rname) + r'"[^>]*>)([^<]*)(</' + re.escape(rtype) + r'>)'
             )
             def repl(mm):
-                nonlocal res_updated
+                global res_updated
                 if mm.group(2).strip() != sval:
                     res_updated += 1
                     return mm.group(1) + sval + mm.group(3)
@@ -2504,7 +2504,7 @@ PY
 #    - Comments out conflicting vendor build flags in BoardConfig*.mk (cleanly handling '\')
 #    - Appends -include vendor/google/<d>-images/BoardConfigImages.mk in BoardConfig.mk
 #    - Comments out vendor_props.mk inherits and wires vendor/google/<d>-images/<d>-images.mk
-sync_prebuilt_board_config() {  # <device> <dev_repo> <apv_dir> <clean_fam_repos...>
+sync_prebuilt_board_config() {  # <device> <dev_repo> <apv_dir> <fam_repos...>
   local d="$1" dev_repo="$2" apv="$3"
   shift 3
   local summary
@@ -2947,7 +2947,7 @@ cleanup_download() {  # <work_dir> <zip_name>
   fi
 }
 
-WORK="" FAM_TOUCHED=() VEND_TOUCHED="" DEV_TOUCHED="" KERN_TOUCHED=""
+WORK="" FAM_TOUCHED=() DIRTY_FAM_REPOS=() VEND_TOUCHED="" DEV_TOUCHED="" KERN_TOUCHED=""
 phone_cleanup() {
   for repo in "$VEND_TOUCHED" "$DEV_TOUCHED" "$KERN_TOUCHED" "${FAM_TOUCHED[@]:-}"; do
     if [ -n "$repo" ]; then
@@ -3111,12 +3111,17 @@ update_phone() {
     return 0
   fi
 
-  # -- track clean family repos upfront so rollback covers all device/google/ auto-edits
+  # -- track clean vs. pre-dirty family repos upfront so rollback covers clean repos safely
   local r
   FAM_TOUCHED=()
+  DIRTY_FAM_REPOS=()
   while IFS= read -r r; do
-    if [ "$r" != "$DEV_REPO" ] && [ -z "$(git -C "$r" status --porcelain)" ]; then
-      FAM_TOUCHED+=("$r")
+    if [ "$r" != "$DEV_REPO" ]; then
+      if [ -z "$(git -C "$r" status --porcelain)" ]; then
+        FAM_TOUCHED+=("$r")
+      else
+        DIRTY_FAM_REPOS+=("$r")
+      fi
     fi
   done < <(family_repos "$DEV_REPO")
 
@@ -3160,13 +3165,17 @@ update_phone() {
   fi
 
   if [ "$VENDOR_HANDLES_FW" -eq 1 ]; then
-    local parts missing="" p
+    local parts missing="" p parts_line
     parts="$(grep -v '^#' "$PFW" | sed -n 's/^\([^;]*\)\.img;.*/\1/p')"
-    for p in $parts; do [ -f "$VEND/radio/$p.img" ] || missing="$missing $p"; done
+    while IFS= read -r p; do
+      [ -n "$p" ] || continue
+      [ -f "$VEND/radio/$p.img" ] || missing="$missing $p"
+    done <<< "$parts"
     [ -z "$missing" ] || die "firmware missing from vendor/google/$d/radio:$missing"
     grep -q "AB_OTA_PARTITIONS" "$VEND/BoardConfigVendor.mk" 2>/dev/null \
       || die "vendor/google/$d/BoardConfigVendor.mk doesn't add the firmware to the OTA"
-    ok "radio: $(echo $parts)"
+    parts_line="$(printf '%s\n' "$parts" | paste -sd ' ' -)"
+    ok "radio: $parts_line"
   fi
 
   # -- prebuilt stock vendor mode: strip /vendor installs, wire BoardConfig/device.mk & refresh <d>-images
@@ -3174,7 +3183,7 @@ update_phone() {
     strip_vendor_installs "$d" "$VEND"
     update_prebuilt_images_dir "$d" "$ZIP" "$BID" "$WORK" "$VENDOR_HANDLES_FW"
     if [ "$SYNC_BOARD" -eq 1 ]; then
-      sync_prebuilt_board_config "$d" "$DEV_REPO" "$APV" "${FAM_TOUCHED[@]:-}"
+      sync_prebuilt_board_config "$d" "$DEV_REPO" "$APV" "${FAM_TOUCHED[@]:-}" "${DIRTY_FAM_REPOS[@]:-}"
     fi
   fi
 
@@ -3184,16 +3193,16 @@ update_phone() {
       apply_meta "$d" "$DEV_REPO" "$APV" >/dev/null
     fi
     if [ "$SYNC_PROPS" -eq 1 ]; then
-      sync_device_props "$d" "$BID" "$DEV_REPO" "$APV" "$WORK" "$PREBUILT_VEND" "${FAM_TOUCHED[@]:-}"
+      sync_device_props "$d" "$BID" "$DEV_REPO" "$APV" "$WORK" "$PREBUILT_VEND" "${FAM_TOUCHED[@]:-}" "${DIRTY_FAM_REPOS[@]:-}"
     fi
     if [ "$SYNC_VINTF" -eq 1 ]; then
-      sync_device_vintf "$d" "$BID" "$DEV_REPO" "$VEND" "$WORK" "$PREBUILT_VEND" "${FAM_TOUCHED[@]:-}"
+      sync_device_vintf "$d" "$BID" "$DEV_REPO" "$VEND" "$WORK" "$PREBUILT_VEND" "${FAM_TOUCHED[@]:-}" "${DIRTY_FAM_REPOS[@]:-}"
     fi
     if [ "$SYNC_SEPOLICY" -eq 1 ]; then
-      sync_device_sepolicy "$d" "$BID" "$DEV_REPO" "$WORK" "$PREBUILT_VEND" "${FAM_TOUCHED[@]:-}"
+      sync_device_sepolicy "$d" "$BID" "$DEV_REPO" "$WORK" "$PREBUILT_VEND" "${FAM_TOUCHED[@]:-}" "${DIRTY_FAM_REPOS[@]:-}"
     fi
     if [ "$SYNC_RRO" -eq 1 ]; then
-      sync_device_rro "$d" "$BID" "$DEV_REPO" "$WORK" "$PREBUILT_VEND" "${FAM_TOUCHED[@]:-}"
+      sync_device_rro "$d" "$BID" "$DEV_REPO" "$WORK" "$PREBUILT_VEND" "${FAM_TOUCHED[@]:-}" "${DIRTY_FAM_REPOS[@]:-}"
     fi
     if [ "$REVIEW" -eq 1 ]; then
       local counts rdir="$TREE/.pixel-update-review/$d-$BID"
@@ -3251,6 +3260,15 @@ update_phone() {
     fi
   done
   FAM_TOUCHED=()
+
+  # -- notify about any pre-dirty family repos that received edits (left uncommitted for safety)
+  for fr in "${DIRTY_FAM_REPOS[@]:-}"; do
+    [ -n "$fr" ] && [ "$fr" != "$DEV_REPO" ] || continue
+    if ! git -C "$fr" diff --quiet || ! git -C "$fr" diff --cached --quiet; then
+      warn "${fr#$TREE/} had pre-existing changes; left auto-sync edits uncommitted for manual review"
+    fi
+  done
+  DIRTY_FAM_REPOS=()
 
   # -- commit vendor repo (vendor/google/<d>-images is local-only and never pushed)
   if [ "$VENDOR_HANDLES_FW" -eq 1 ]; then
@@ -3321,4 +3339,3 @@ if [ ${#FAILED[@]} -gt 0 ]; then
   printf '\033[1;31m STOPPED for:\033[0m %s (see above; their device, kernel & vendor repos are as they were)\n' "${FAILED[*]}" >&2
   exit 1
 fi
-
