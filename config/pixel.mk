@@ -7,3 +7,7 @@ TARGET_SUPPORTS_GFU ?= true
 
 # GoogleCamera
 $(call inherit-product-if-exists, vendor/google/camera/config.mk)
+
+# Now Playing DeviceConfig overrides so native Pixel AoC DSP uses Google's flags)
+PRODUCT_PACKAGE_OVERLAYS += \
+    vendor/alch3my/overlay/pixel
