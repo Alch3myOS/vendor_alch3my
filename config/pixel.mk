@@ -7,3 +7,6 @@ TARGET_SUPPORTS_GFU ?= true
 
 # GoogleCamera
 $(call inherit-product-if-exists, vendor/google/camera/config.mk)
+
+PRODUCT_PACKAGE_OVERLAYS += \
+    vendor/alch3my/overlay/pixel
