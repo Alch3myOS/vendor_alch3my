@@ -33,6 +33,7 @@ public final class CloudSearchEnabler {
     private static final String KEY_TURNED_ON = "alch3my_now_playing_turned_on";
     private static final String KEY_TURN_ON_TRIES = "alch3my_now_playing_turn_on_tries";
     private static final String KEY_NATIVE_CLEANED = "alch3my_now_playing_native_cleaned";
+    private static final int NATIVE_CLEANED_VERSION = 2;
     // ASI's copy of its switch, which it writes back whenever it starts.
     private static final String KEY_ASI_SWITCH = "now_playing_enabled";
     static final String ACTION_TURN_ON = "org.alch3my.nowplaying.flags.TURN_ON";
@@ -76,6 +77,65 @@ public final class CloudSearchEnabler {
         {"PccNext__use_astrea_feature_setting_writer", "true"},
     };
 
+    // Legacy NowPlaying__ keys previously written by overlay/common config.xml,
+    // SimpleDeviceConfig, or NowPlayingFlags. Purged once on native Pixel DSP
+    // devices so dirty-flashed Pixels revert cleanly to stock Pixel Mendel flags.
+    private static final String[] LEGACY_PIXEL_CLEANUP_KEYS = {
+        "NowPlaying__ambient_music_apk_music_detector_min_score",
+        "NowPlaying__ambient_music_download_album_art_via_astrea",
+        "NowPlaying__ambient_music_enable_resource_download_logging",
+        "NowPlaying__ambient_music_enhanced_metadata_shards_manifest",
+        "NowPlaying__ambient_music_get_model_state_cooldown_seconds_cloud_search",
+        "NowPlaying__ambient_music_handle_results_with_search",
+        "NowPlaying__ambient_music_index_manifest_17_09_02",
+        "NowPlaying__ambient_music_matcher_match_threshold_17_09_02",
+        "NowPlaying__ambient_music_notification_show_assistant_text",
+        "NowPlaying__ambient_music_on_demand_classic_enabled_by_default",
+        "NowPlaying__ambient_music_on_demand_enabled",
+        "NowPlaying__ambient_music_on_demand_music_confidence",
+        "NowPlaying__ambient_music_on_demand_search_use_new_opt_in_flow",
+        "NowPlaying__ambient_music_show_album_art",
+        "NowPlaying__ambient_music_support_dsp_model_tflite_p6",
+        "NowPlaying__ambient_music_update_album_art_old_recognitions",
+        "NowPlaying__ambient_music_use_dsp_audio_source",
+        "NowPlaying__ambient_music_use_enhanced_matches_database",
+        "NowPlaying__ambient_music_use_metadata_shards_database",
+        "NowPlaying__ambient_music_use_yt_domain_fife_urls",
+        "NowPlaying__capture_own_speaker_allowed",
+        "NowPlaying__cloud_api_allowed",
+        "NowPlaying__create_shortcut_on_np_enabled",
+        "NowPlaying__default_music_player_setting",
+        "NowPlaying__dsp_model_checksum_enabled",
+        "NowPlaying__enable_now_playing_for_main_user",
+        "NowPlaying__enable_now_playing_ipc",
+        "NowPlaying__enable_now_playing_lock_screen_update",
+        "NowPlaying__enable_now_playing_multiuser",
+        "NowPlaying__enable_now_playing_quick_affordance",
+        "NowPlaying__enable_now_playing_quick_settings",
+        "NowPlaying__enable_now_playing_sysui_updates",
+        "NowPlaying__enable_now_playing_updates",
+        "NowPlaying__enable_usage_fa",
+        "NowPlaying__favorites_enabled",
+        "NowPlaying__feature_users_count_enabled",
+        "NowPlaying__federated_analytics_allowed",
+        "NowPlaying__handle_ambient_music_results_with_assistant",
+        "NowPlaying__handle_ambient_music_results_with_history",
+        "NowPlaying__history_summary_enabled",
+        "NowPlaying__labs_personalized_shard_allowed",
+        "NowPlaying__min_training_interval_millis",
+        "NowPlaying__nnfp_v3_model_enabled",
+        "NowPlaying__now_playing_allowed",
+        "NowPlaying__on_demand_enable_eager_prompt",
+        "NowPlaying__on_demand_fingerprinter_being_setup_warning",
+        "NowPlaying__on_demand_hide_if_fingerprinter_install_not_confirmed",
+        "NowPlaying__on_demand_min_supported_aga_version",
+        "NowPlaying__on_demand_retry_fingerprinter_install",
+        "NowPlaying__redirect_astrea_min_version",
+        "NowPlaying__shortcut_direct_create_enabled",
+        "NowPlaying__youtube_export_enabled",
+        "PccNext__use_astrea_feature_setting_writer",
+    };
+
     private CloudSearchEnabler() {}
 
     private static boolean isSoftwareMusicEnabled(Context context) {
@@ -92,17 +152,18 @@ public final class CloudSearchEnabler {
         clearOldRedirect();
         ContentResolver cr = context.getContentResolver();
         try {
-            if (Settings.Secure.getInt(cr, KEY_NATIVE_CLEANED, 0) != 0) {
+            if (Settings.Secure.getInt(cr, KEY_NATIVE_CLEANED, 0) >= NATIVE_CLEANED_VERSION) {
                 return;
             }
         } catch (Throwable t) {
             Log.w(TAG, "Unable to check native Now Playing cleanup marker", t);
         }
-        for (String[] flag : FLAGS) {
+        for (String key : LEGACY_PIXEL_CLEANUP_KEYS) {
             try {
-                DeviceConfig.clearLocalOverride(NAMESPACE, flag[0]);
+                DeviceConfig.clearLocalOverride(NAMESPACE, key);
+                DeviceConfig.deleteProperty(NAMESPACE, key);
             } catch (Throwable t) {
-                Log.w(TAG, "Unable to clear DeviceConfig override " + flag[0], t);
+                Log.w(TAG, "Unable to clear DeviceConfig property " + key, t);
             }
         }
         try {
@@ -117,7 +178,7 @@ public final class CloudSearchEnabler {
         }
         if (context.getSystemService(UserManager.class).isUserUnlocked()) {
             try {
-                Settings.Secure.putInt(cr, KEY_NATIVE_CLEANED, 1);
+                Settings.Secure.putInt(cr, KEY_NATIVE_CLEANED, NATIVE_CLEANED_VERSION);
             } catch (Throwable t) {
                 Log.w(TAG, "Unable to persist native Now Playing cleanup marker", t);
             }
