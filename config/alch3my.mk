@@ -1,5 +1,6 @@
 # Alch3myOS packages
 PRODUCT_PACKAGES += \
+    Alch3myFX \
     AppLocker \
     AxQuickLook \
     AxSandbox \
@@ -11,6 +12,10 @@ PRODUCT_PACKAGES += \
     OmniJaws \
     OmniStyle \
     privapp-permissions-axquicklook
+
+PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST += \
+    system/etc/permissions/Alch3myFX.xml \
+    system/priv-app/Alch3myFX/Alch3myFX.apk
 
 # Additional props
 PRODUCT_PRODUCT_PROPERTIES += \
