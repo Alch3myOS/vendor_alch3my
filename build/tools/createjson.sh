@@ -59,7 +59,7 @@ BUILD_PROP="$PRODUCT_OUT/system/build.prop"
 
 IMGS_ZIP=""
 for cand in "$PRODUCT_OUT"/*-img*.zip; do
-    if [ -f "$cand" ]; then
+    if [ -f "$cand" ] && [ "$cand" -nt "$ZIP" ]; then
         IMGS_ZIP="$cand"
         break
     fi
@@ -72,7 +72,13 @@ done
     if [ -n "$IMGS_ZIP" ]; then
         echo "- Image archive detected: \`$(basename "$IMGS_ZIP")\` (flash extracted partition \`.img\` files via \`fastboot\` or update via recovery)."
     else
-        echo "- Flash partition images (\`boot.img\`, \`init_boot.img\`, \`vendor_boot.img\`, \`dtbo.img\`) via \`fastboot\`, then reboot to recovery and sideload \`$FILENAME\`."
+        IMGS_LIST=""
+        for img in boot init_boot vendor_boot dtbo vendor_kernel_boot; do
+            [ -f "$PRODUCT_OUT/$img.img" ] && IMGS_LIST="${IMGS_LIST:+$IMGS_LIST, }\`$img.img\`"
+        done
+        echo "- Flash partition images (${IMGS_LIST:-\`boot.img\`, \`init_boot.img\`, \`vendor_boot.img\`, \`dtbo.img\`}) via \`fastboot\`, then reboot to recovery and sideload \`$FILENAME\`."
+        [ -f "$PRODUCT_OUT/vendor_kernel_boot.img" ] && \
+            echo "- Flash \`vendor_kernel_boot.img\` with \`boot.img\`: they must match, or Wi-Fi and other drivers won't load."
     fi
     echo "- Format data / factory reset in recovery, then reboot system."
     echo ""
