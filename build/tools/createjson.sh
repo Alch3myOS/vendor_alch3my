@@ -149,10 +149,6 @@ entry = {
     "buildtype": buildtype,
     "forum": "",
     "telegram": "https://t.me/Alch3myDiscussion",
-    "gapps": "",
-    "firmware": "",
-    "modem": "",
-    "bootloader": "",
     "recovery": "",
     "paypal": "",
 }
@@ -183,10 +179,6 @@ else
       "buildtype": "$ALCH3MY_BUILD_TYPE",
       "forum": "",
       "telegram": "https://t.me/Alch3myDiscussion",
-      "gapps": "",
-      "firmware": "",
-      "modem": "",
-      "bootloader": "",
       "recovery": "",
       "paypal": ""
     }
