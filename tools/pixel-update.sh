@@ -2948,6 +2948,33 @@ cleanup_download() {  # <work_dir> <zip_name>
 }
 
 WORK="" FAM_TOUCHED=() DIRTY_FAM_REPOS=() VEND_TOUCHED="" DEV_TOUCHED="" KERN_TOUCHED=""
+# Family repos with your own uncommitted changes: a snapshot taken before auto-sync touches them
+# (repo -> "<stash commit or ->|<file listing its untracked files>"), so a stop puts back exactly
+# your changes and takes out only what auto-sync added.
+declare -A DIRTY_SNAP=()
+snapshot_dirty() {  # <repo>
+  local sha list
+  sha="$(git -C "$1" stash create 2>/dev/null || true)"
+  list="$(mktemp)"
+  git -C "$1" ls-files --others --exclude-standard > "$list" 2>/dev/null || true
+  DIRTY_SNAP["$1"]="${sha:--}|$list"
+}
+restore_dirty() {  # <repo>: back to the snapshot
+  local repo="$1" sha list f
+  sha="${DIRTY_SNAP[$repo]%%|*}" list="${DIRTY_SNAP[$repo]#*|}"
+  git -C "$repo" reset -q --hard 2>/dev/null || return 1
+  if [ "$sha" != "-" ]; then
+    git -C "$repo" stash apply -q --index "$sha" 2>/dev/null || git -C "$repo" stash apply -q "$sha" 2>/dev/null || return 1
+  fi
+  git -C "$repo" ls-files --others --exclude-standard 2>/dev/null | while IFS= read -r f; do
+    grep -qxF -- "$f" "$list" || rm -f -- "${repo:?}/${f:?}"
+  done
+}
+forget_dirty() {
+  local r
+  for r in "${!DIRTY_SNAP[@]}"; do rm -f "${DIRTY_SNAP[$r]#*|}"; done
+  DIRTY_SNAP=()
+}
 phone_cleanup() {
   for repo in "$VEND_TOUCHED" "$DEV_TOUCHED" "$KERN_TOUCHED" "${FAM_TOUCHED[@]:-}"; do
     if [ -n "$repo" ]; then
@@ -2955,6 +2982,15 @@ phone_cleanup() {
         && echo "   ${repo#$TREE/} is back to: $(git -C "$repo" log --format=%s -1)" >&2
     fi
   done
+  local dr
+  for dr in "${!DIRTY_SNAP[@]}"; do
+    if restore_dirty "$dr"; then
+      echo "   ${dr#$TREE/} is back to your own uncommitted changes" >&2
+    else
+      echo "   ${dr#$TREE/}: couldn't put it back by itself; your changes are in: git -C $dr stash list (or $(cut -d'|' -f1 <<< "${DIRTY_SNAP[$dr]}"))" >&2
+    fi
+  done
+  forget_dirty
   if [ -n "$WORK" ] && [ -d "$WORK" ]; then
     find "${WORK:?}" -mindepth 1 -maxdepth 1 ! -name '*-factory-*.zip' -exec rm -rf {} + 2>/dev/null || true
     if [ -n "$(ls "$WORK" 2>/dev/null)" ]; then
@@ -3121,6 +3157,7 @@ update_phone() {
         FAM_TOUCHED+=("$r")
       else
         DIRTY_FAM_REPOS+=("$r")
+        snapshot_dirty "$r"
       fi
     fi
   done < <(family_repos "$DEV_REPO")
@@ -3269,6 +3306,7 @@ update_phone() {
     fi
   done
   DIRTY_FAM_REPOS=()
+  forget_dirty
 
   # -- commit vendor repo (vendor/google/<d>-images is local-only and never pushed)
   if [ "$VENDOR_HANDLES_FW" -eq 1 ]; then
