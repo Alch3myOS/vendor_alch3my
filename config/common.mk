@@ -311,12 +311,15 @@ endif
 
 PRODUCT_DEXPREOPT_SPEED_APPS += \
     AppLocker \
+    AxThemeStore \
     GameSpace \
     Launcher3QuickStep \
     Settings \
+    SettingsGoogle \
     CarSystemUI \
     ArcaniumUI \
-    SystemUI
+    SystemUI \
+    SystemUIGoogle
 
 PRODUCT_PRODUCT_PROPERTIES += \
     dalvik.vm.systemuicompilerfilter=speed
