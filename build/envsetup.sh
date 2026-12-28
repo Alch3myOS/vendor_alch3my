@@ -712,6 +712,45 @@ function upload() {
     (cd "$T" && python3 vendor/OTA/tools/publish.py "$@")
 }
 
+function addphone() {
+    upload add "$@"
+}
+
+function getphone() {
+    local T=$(gettop)
+    if [ ! "$T" ]; then
+        echo "Couldn't locate the top of the tree. Run . build/envsetup.sh first." >&2
+        return 1
+    fi
+    local answer=$(mktemp) rc lunch
+    (cd "$T" && GETPHONE_LUNCH="$answer" python3 vendor/alch3my/build/tools/getphone.py "$@")
+    rc=$?
+    lunch=$(cat "$answer")
+    rm -f "$answer"
+    [ $rc -eq 0 ] && [ -n "$lunch" ] || return $rc
+    breakfast ${lunch% *} ${lunch#* }
+}
+
+function _getphone() {
+    local T=$(gettop) p words=""
+    [ "$T" ] || return
+    [ $COMP_CWORD -eq 1 ] && words="check update remove"
+    for p in "$T"/device/*/*/alch3my_*.mk; do
+        [ -f "$p" ] || continue
+        p=${p##*/alch3my_}
+        words+=" ${p%.mk}"
+    done
+    case ${COMP_WORDS[1]} in
+        check|update|remove) ;;
+        *) words+=" $(sed -n 's/^  \([a-z0-9]*\)$/\1/p' "$T/vendor/alch3my/vars/pixels" 2>/dev/null)"
+           words+=" $(sed -n 's/^\([a-z0-9][a-z0-9_]*\)[[:space:]].*/\1/p' "$T/vendor/alch3my/build/phone-repos.txt" 2>/dev/null)" ;;
+    esac
+    COMPREPLY=($(compgen -W "$words" -- "${COMP_WORDS[COMP_CWORD]}" | sort -u))
+}
+if [ -n "$BASH_VERSION" ]; then
+    complete -F _getphone getphone
+fi
+
 function pixel-update() {
     local T=$(gettop)
     if [ ! "$T" ]; then

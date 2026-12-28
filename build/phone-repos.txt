@@ -1,0 +1,13 @@
+# Where getphone finds the repos that aren't in https://github.com/Alch3myOS-Devices
+#
+# A phone: its codename, and the GitHub name or link of who has its repos. Its name goes after the #:
+#   houji                 TheirName        # Xiaomi 14
+#
+# One repo: its folder, a link to it, and its branch when that isn't this ROM's:
+#   vendor/xiaomi/houji   https://gitlab.com/SomeoneElse/vendor_xiaomi_houji
+#   kernel/xiaomi/sm8650  TheirName/kernel_sm8650  hyper
+#
+# A place in here comes before Alch3myOS-Devices, so take the line out when a repo moves there.
+
+device/google/caimito-kernels  https://codeberg.org/Pyrtle93
+device/google/tegu-kernels     https://codeberg.org/Pyrtle93
