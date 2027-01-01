@@ -993,7 +993,10 @@ def own_work(path):
     if not os.path.exists(path + "/.git"):
         return "it's a plain folder, not a git repo"
     raw = ["-c", "filter.lfs.clean=cat", "-c", "filter.lfs.smudge=cat", "-c", "filter.lfs.process=", "-c", "filter.lfs.required=false"]
-    changed = set(git("-C", path, "status", "--porcelain", timeout=None).stdout.splitlines())
+    status = git("-C", path, "status", "--porcelain", timeout=None)
+    if status.returncode:
+        return "it's damaged: git can't read it, or say what you changed in it"
+    changed = set(status.stdout.splitlines())
     if changed:
         changed &= set(git(*raw, "-C", path, "status", "--porcelain", timeout=None).stdout.splitlines())
         changed -= {" M " + name for name in cut_off(path, set())}
@@ -1033,6 +1036,11 @@ def where_is(path, remote):
 
 def here(path):
     return os.path.isdir(path) and any(n != ".git" for n in os.listdir(path))
+
+
+def readable(path):
+    """Whether git can say which commit of a repo is here."""
+    return os.path.exists(path + "/.git") and git("-C", path, "rev-parse", "-q", "--verify", "HEAD^{commit}").returncode == 0
 
 
 def standins(path):
@@ -1713,20 +1721,21 @@ def jobs_here(tree, codes):
 
 
 def check_list(tree, plan, jobs):
-    """Says which other repos of the source's list aren't on disk."""
-    gone = [p for p in tree.projects if p not in plan and not os.path.exists(p + "/.git")]
+    """Says which other repos of the source's list aren't on disk, or can't be read by git."""
+    rest = [p for p in tree.projects if p not in plan]
+    gone = [p for p, ok in zip(rest, together(readable, rest)) if not ok]
     if len(gone) > 5:
-        bad("%d other repos on your source's list aren't here, like %s. To get them: repo sync" % (len(gone), names(gone[:2])))
+        bad("%d other repos on your source's list aren't here or are damaged, like %s. To get them: repo sync"
+            % (len(gone), names(gone[:2])))
         return
-    phones = phones_here(tree)
+    others = {c: (os.path.dirname(glob.glob("device/*/*/alch3my_%s.mk" % c)[0]), None) for c in phones_here(tree) if c not in jobs}
+    theirs = make_plan(tree, others, [OURS], {}, look=False)[0] if gone else {}
     for p in gone:
-        code = os.path.basename(p)
-        known = p in tree.phones and code in phones
-        bad("%s is on your source's list, but it isn't here%s" % (p, ". It isn't for %s" % names(jobs) if known else ""))
-        if known:
-            say("To get it: getphone %s. To take it off the list: getphone remove %s" % (code, code), 3)
-        else:
-            say("To get it: repo sync -c %s" % p, 3)
+        codes = theirs[p].codes if p in theirs and p in tree.phones else []
+        bad("%s %s%s" % (p, "is damaged: git can't read it" if here(p) else "is on your source's list, but it isn't here",
+                         ". It isn't for %s" % names(jobs) if codes else ""))
+        say("To get it%s: %s%s" % (" again" * here(p), "getphone " + codes[0] if codes else "repo sync -c " + p,
+                                   ". To take it off the list: getphone remove " + " ".join(codes) if codes and not here(p) else ""), 3)
 
 
 def check(tree, codes, yes):
@@ -1858,6 +1867,8 @@ def remove(tree, codes, yes):
         if why:
             bad("%s: %s" % (p, why))
     if any(why for _, why in stuck):
+        if any(why and not readable(p) for p, why in stuck):
+            say("getphone %s repairs what's damaged. After that it can be taken out" % " ".join(codes))
         raise Stop("nothing was deleted, because that work would be lost")
 
     used = {q.get("name") for p, q in tree.projects.items() if p not in out}
