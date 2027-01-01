@@ -104,6 +104,9 @@ If you set up the source with `repo init --depth=1`, it doesn't ask: everything 
 getphone check tokay && brunch tokay
 ```
 
+It also names repos that are on your source's list but not on your disk, like another phone's vendor files. Those
+don't stop the build: it leaves them out.
+
 ### ... get a phone that isn't on the list?
 
 `getphone houji`. If its repos aren't in [Alch3myOS-Devices](https://github.com/orgs/Alch3myOS-Devices/repositories),
@@ -236,6 +239,8 @@ Running the same command again is always safe: it goes on where it stopped.
 | `it has no kernel in it` | that repo only has lists, not the kernel. Its number gets another one |
 | `isn't whole: 3 of its big files are missing` | `getphone tokay` gets the rest. If it keeps saying so, that site doesn't have the files, or wants you to log in |
 | `It stays, because it has 2 changed files` | that's your work. Commit and push it, or undo it, then `getphone update` |
+| `is on your source's list, but it isn't here` | a download that was cut off, or a folder that was deleted. It says how to get it, and how to take it off the list |
+| `GitPopenCommandError ... No such file or directory` at the end of a build | the same, with an older `vendor/alch3my`. `repo sync` it, or run `getphone check` and do what it says |
 | `was damaged, so it's in .repo/getphone-old now` | nothing: it downloads it again. Delete that folder when you like |
 | `can't look online` | the internet or that site is down. Try again later |
 | `could not read Username for 'https://github.com'` | the repo is private or doesn't exist. For a private one: `gh auth login` |

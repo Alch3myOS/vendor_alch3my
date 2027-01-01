@@ -1712,6 +1712,23 @@ def jobs_here(tree, codes):
     return out
 
 
+def check_list(tree, plan, jobs):
+    """Says which other repos of the source's list aren't on disk."""
+    gone = [p for p in tree.projects if p not in plan and not os.path.exists(p + "/.git")]
+    if len(gone) > 5:
+        bad("%d other repos on your source's list aren't here, like %s. To get them: repo sync" % (len(gone), names(gone[:2])))
+        return
+    phones = phones_here(tree)
+    for p in gone:
+        code = os.path.basename(p)
+        known = p in tree.phones and code in phones
+        bad("%s is on your source's list, but it isn't here%s" % (p, ". It isn't for %s" % names(jobs) if known else ""))
+        if known:
+            say("To get it: getphone %s. To take it off the list: getphone remove %s" % (code, code), 3)
+        else:
+            say("To get it: repo sync -c %s" % p, 3)
+
+
 def check(tree, codes, yes):
     """Says whether everything the phones need is here, whole and the newest."""
     jobs = jobs_here(tree, codes)
@@ -1740,6 +1757,7 @@ def check(tree, codes, yes):
         say("There's something newer for %s. To get it: getphone update" % names(newer))
     if unsure:
         say("It couldn't be seen online whether %s %s the newest." % (names(unsure), "are" if len(unsure) > 1 else "is"), 1, "d")
+    check_list(tree, plan, jobs)
     return int(not ready or bool(lost) or any(r.gone for r in plan.values()))
 
 
