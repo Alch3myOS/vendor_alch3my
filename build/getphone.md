@@ -50,7 +50,7 @@ Don't know the codename? Use the name, `getphone pixel 9`, or just `getphone` fo
     ↓ device/google/caimito-kernels
       from codeberg.org/Pyrtle93, branch 17
  ...
- Enter  get 1, 2, 3 and 4
+ Enter  get 1, 2, 3 and 4, y/n for each
  1-4    get that one from somewhere else
  name   or a link: look there first, for all
  a      add another repo
@@ -64,7 +64,19 @@ Don't know the codename? Use the name, `getphone pixel 9`, or just `getphone` fo
 | `↑` | here, but there's something newer, or it moved. Type `u` to update those |
 | `✗` | not found, or left out |
 
-**3. clone-depth.** It remembers your answer, so next time Enter means the same.
+**3. y/n for each repo.** After Enter under the list, it asks for every repo that isn't here yet:
+
+```
+ Enter or y adds it, n leaves it out, a adds all the rest
+ Add device/google/caimito? [Y/n/a]:
+ Add device/google/caimito-kernels? [Y/n/a]:
+```
+
+`q` stops, and nothing is changed. What you leave out is asked again the next time. Repos you gave another place
+by hand aren't asked: you picked those already. Without the device tree the phone can't be built, and without the
+kernel the build stops.
+
+**4. clone-depth.** It remembers your answer, so next time Enter means the same.
 
 | | what you get | good for |
 |---|---|---|
@@ -73,7 +85,7 @@ Don't know the codename? Use the name, `getphone pixel 9`, or just `getphone` fo
 
 If you set up the source with `repo init --depth=1`, it doesn't ask: everything comes without history.
 
-**4. Lunch.** `y` asks for the build type and runs lunch for you. Enter skips it.
+**5. Lunch.** `y` asks for the build type and runs lunch for you. Enter skips it.
 
 ---
 
@@ -242,6 +254,7 @@ Running the same command again is always safe: it goes on where it stopped.
 | `is on your source's list, but it isn't here` | a download that was cut off, or a folder that was deleted. It says how to get it, and how to take it off the list |
 | `is damaged: git can't read it` | `getphone houji` gets it again. Files of yours stay, in the repo or in `.repo/getphone-old` |
 | `GitCommandError` or `GitPopenCommandError` in a build, with the name of a repo | that repo isn't here or is damaged, and `vendor/alch3my` is an older one. Sync it, or get the repo again with `getphone houji` |
+| `was left out, and tokay can't be built without it` | you said n to the device tree. `getphone tokay` asks again |
 | `was damaged, so it's in .repo/getphone-old now` | nothing: it downloads it again. Delete that folder when you like |
 | `can't look online` | the internet or that site is down. Try again later |
 | `could not read Username for 'https://github.com'` | the repo is private or doesn't exist. For a private one: `gh auth login` |

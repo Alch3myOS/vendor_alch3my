@@ -19,6 +19,7 @@
 # The whole guide: https://github.com/Alch3myOS/vendor_alch3my/blob/17/build/getphone.md
 #
 # It lists what the phone needs first, and any repo can come from somewhere else: type its number.
+# Then it asks for each repo whether to add it.
 # To make a choice stick for every phone, write it in .repo/getphone.conf:
 #   from TheirName
 #   device/google/caimito-kernels LineageOS lineage-24.0
@@ -1496,9 +1497,26 @@ def ask_shared(tree, jobs, accounts):
         set_conf("without", " ".join(sorted(no)))
 
 
+def ask_each(repos):
+    """Asks for each repo whether to add it. Returns the ones that stay out."""
+    out = []
+    say("Enter or y adds it, n leaves it out, a adds all the rest")
+    for r in repos:
+        a = ""
+        while a not in ("y", "yes", "n", "no", "a", "all"):
+            a = ask("Add %s? [Y/n/a]:" % r.path).lower() or "y"
+            if a in ("q", "quit"):
+                raise Stop("nothing was changed")
+        if a[0] == "a":
+            break
+        if a[0] == "n":
+            out.append(r)
+    return out
+
+
 def settle(tree, jobs, accounts, picks, yes):
     """Shows the list until it's right. Returns it."""
-    before = None
+    before, first = None, dict(picks)
     while True:
         try:
             plan, made = make_plan(tree, jobs, accounts, picks)
@@ -1517,9 +1535,11 @@ def settle(tree, jobs, accounts, picks, yes):
         if yes:
             return plan, made
         todo = [str(i) for i, r in enumerate(plan.values(), 1) if r.source and r.source != LEAVE]
+        new = [r for r in plan.values() if r.source and r.source != LEAVE and picks.get(r.path) == first.get(r.path)]
         old = any(r.here and not r.source and r.state[2] for r in plan.values())
         big = [str(i) for i, r in enumerate(plan.values(), 1) if r.here and not r.source and r.big]
-        enter = ["get %s" % names(todo)] * bool(todo) + ["get the big files of %s" % names(big)] * bool(big)
+        enter = ["get %s%s" % (names(todo), ", y/n for each" * bool(new))] * bool(todo)
+        enter += ["get the big files of %s" % names(big)] * bool(big)
         say("Enter  " + (", then ".join(enter) or "nothing to get, go on"), 1)
         if old:
             say("u      update the ones with ↑", 1)
@@ -1531,6 +1551,8 @@ def settle(tree, jobs, accounts, picks, yes):
         while (picks, accounts) == before:
             a = ask(">")
             if not a:
+                for r in ask_each(new) if new else []:
+                    r.source = picks[r.path] = LEAVE
                 return plan, made
             answer(tree, plan, a, accounts, picks)
 
@@ -2011,7 +2033,8 @@ def main(argv):
     if came:
         parts = [(list(came.values()).count(what), what) for what in ("new", "updated", "completed")]
         parts += [(sum(r.here and p not in came for p, r in plan.items()), "already here"),
-                  (sum(not r.here and p not in came for p, r in plan.items()), "missing")]
+                  (sum(r.source == LEAVE for r in plan.values()), "left out"),
+                  (sum(not r.here and p not in came and r.source != LEAVE for p, r in plan.items()), "missing")]
         say("%s. It took %s" % (", ".join("%d %s" % x for x in parts if x[0]), took(time.time() - spent)), 1, "b")
     if failed:
         raise Stop("%s didn't download. What's here stays, so run getphone again" % names(failed))
@@ -2019,6 +2042,8 @@ def main(argv):
         say("Files of the repo tool itself were changed, so a normal repo sync stops when it wants to update. "
             "To put that right: git -C .repo/repo stash", 1, "y")
     for code, (top, _) in jobs.items():
+        if not here(top):
+            raise Stop("%s was left out, and %s can't be built without it. getphone %s asks again" % (top, code, code))
         if not os.path.isfile("%s/alch3my_%s.mk" % (top, code)):
             raise Stop("%s is here, but it has no alch3my_%s.mk: this ROM can't build it until it has one" % (top, code))
     set_conf("phones", " ".join(sorted(noted("phones") | set(jobs))))
